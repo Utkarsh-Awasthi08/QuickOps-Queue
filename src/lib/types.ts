@@ -14,7 +14,7 @@ export interface Agent {
 export interface Request {
     id: string;
     title: string;
-    priority: number;
+    priority: 1 | 2 | 3;
     createdAt: string;
     skill: Skill;
     effortPoints: number;
