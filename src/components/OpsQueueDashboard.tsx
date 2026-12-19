@@ -27,17 +27,28 @@ const REASON_LABELS: Record<string, string> = {
     no_capacity: "No capacity",
 };
 
+interface QueueResponse {
+    agents: AgentWithRemaining[];
+    requests: QueueRequest[];
+}
+
+async function loadQueueData(): Promise<QueueResponse> {
+    const res = await fetch("/api/queue", { cache: "no-store" });
+    if (!res.ok) {
+        throw new Error(`Failed to load queue (HTTP ${res.status})`);
+    }
+    return (await res.json()) as QueueResponse;
+}
+
 export default function OpsQueueDashboard() {
     const [agents, setAgents] = useState<AgentWithRemaining[]>([]);
     const [requests, setRequests] = useState<QueueRequest[]>([]);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
 
-    // Filters
     const [priorityFilter, setPriorityFilter] = useState<"all" | "1" | "2" | "3">("all");
     const [assignmentFilter, setAssignmentFilter] = useState<"all" | "assigned" | "unassigned">("all");
 
-    // Create form state
     const [title, setTitle] = useState("");
     const [priority, setPriority] = useState<1 | 2 | 3>(2);
     const [skill, setSkill] = useState<Skill>("api");
@@ -46,7 +57,6 @@ export default function OpsQueueDashboard() {
     const [formErrors, setFormErrors] = useState<string[]>([]);
     const [formSuccess, setFormSuccess] = useState<string | null>(null);
 
-    // Assignment action state
     const [assigning, setAssigning] = useState(false);
     const [assignFeedback, setAssignFeedback] = useState<{
         type: "success" | "error";
@@ -56,14 +66,7 @@ export default function OpsQueueDashboard() {
     const fetchQueue = useCallback(async () => {
         try {
             setLoadError(null);
-            const res = await fetch("/api/queue", { cache: "no-store" });
-            if (!res.ok) {
-                throw new Error(`Failed to load queue (HTTP ${res.status})`);
-            }
-            const data = (await res.json()) as {
-                agents: AgentWithRemaining[];
-                requests: QueueRequest[];
-            };
+            const data = await loadQueueData();
             setAgents(data.agents);
             setRequests(data.requests);
             return data;
@@ -76,8 +79,27 @@ export default function OpsQueueDashboard() {
     }, []);
 
     useEffect(() => {
-        fetchQueue();
-    }, [fetchQueue]);
+        let active = true;
+
+        loadQueueData()
+            .then((data) => {
+                if (!active) return;
+                setLoadError(null);
+                setAgents(data.agents);
+                setRequests(data.requests);
+            })
+            .catch((err) => {
+                if (!active) return;
+                setLoadError(err instanceof Error ? err.message : "Failed to load queue.");
+            })
+            .finally(() => {
+                if (active) setLoading(false);
+            });
+
+        return () => {
+            active = false;
+        };
+    }, []);
 
     const agentById = useMemo(
         () => new Map(agents.map((a) => [a.id, a])),
@@ -180,7 +202,9 @@ export default function OpsQueueDashboard() {
 
             const unassignedDetail =
                 data.unassignedIds.length > 0
-                    ? `${data.unassignedIds.length} remain unassigned (${reasonParts.join(", ")}).`
+                    ? reasonParts.length > 0
+                        ? `${data.unassignedIds.length} remain unassigned (${reasonParts.join(", ")}).`
+                        : `${data.unassignedIds.length} remain unassigned.`
                     : "All requests are assigned.";
 
             setAssignFeedback({
@@ -200,7 +224,6 @@ export default function OpsQueueDashboard() {
     return (
         <div className="min-h-screen bg-slate-50 text-slate-900">
             <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-                {/* Header */}
                 <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                         <h1 className="text-2xl font-bold tracking-tight text-slate-900">
@@ -220,7 +243,6 @@ export default function OpsQueueDashboard() {
                     </button>
                 </header>
 
-                {/* Assignment Feedback Banner */}
                 {assignFeedback && (
                     <div
                         role="status"
@@ -233,14 +255,12 @@ export default function OpsQueueDashboard() {
                     </div>
                 )}
 
-                {/* Load Error Banner */}
                 {loadError && (
                     <div className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
                         {loadError}
                     </div>
                 )}
 
-                {/* Agents Overview */}
                 <section className="mb-6">
                     <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">
                         Agents &amp; Remaining Capacity
@@ -287,7 +307,6 @@ export default function OpsQueueDashboard() {
                     </div>
                 </section>
 
-                {/* Create Request Form */}
                 <section className="mb-6 rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
                     <h2 className="mb-3 text-base font-semibold text-slate-900">
                         Add Request
@@ -397,7 +416,6 @@ export default function OpsQueueDashboard() {
                     </form>
                 </section>
 
-                {/* Queue Filters + List */}
                 <section className="rounded-lg border border-slate-200 bg-white shadow-sm">
                     <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
                         <h2 className="text-base font-semibold text-slate-900">
@@ -452,7 +470,6 @@ export default function OpsQueueDashboard() {
                         </div>
                     ) : (
                         <>
-                            {/* Desktop Table */}
                             <div className="hidden overflow-x-auto md:block">
                                 <table className="w-full text-left text-sm">
                                     <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
@@ -520,7 +537,6 @@ export default function OpsQueueDashboard() {
                                 </table>
                             </div>
 
-                            {/* Mobile / Narrow-Screen Cards */}
                             <div className="divide-y divide-slate-200 md:hidden">
                                 {filteredRequests.map((req) => {
                                     const prio = PRIORITY_LABELS[req.priority];
