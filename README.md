@@ -76,7 +76,7 @@ Database-level `CHECK` constraints enforce domain invariants:
 Remaining agent capacity is **derived dynamically** (`capacity_points - SUM(assigned effort_points)`) when serving queue state rather than stored as a mutable column, preventing drift between agent records and assigned requests.
 
 ### Assignment Algorithm
-Implemented as a pure function `runAssignment(agents, requests)` in `src/lib/assign.ts`:
+Implemented as a pure function `assignReqs(agents, requests)` in `src/lib/assign.ts`:
 
 1. Keep already-assigned requests untouched and subtract their `effortPoints` from each agent's starting capacity.
 2. Sort unassigned requests deterministically by `priority ASC` → `createdAt ASC` → `id ASC`.

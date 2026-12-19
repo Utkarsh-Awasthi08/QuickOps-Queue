@@ -1,89 +1,89 @@
 import { Agent } from "./types";
 import { Request } from "./types";
 
-function runAssignment(agents: Agent[], requests: Request[]) {
-    const updatedRequests = requests.map((r) => ({ ...r }));
-    const remReq = updatedRequests.filter(
+function assignReqs(agents: Agent[], requests: Request[]) {
+    const reqsOut = requests.map((r) => ({ ...r }));
+    const remReq = reqsOut.filter(
         (r) => r.assignedAgentId === null
     );
-    const remainingCapacity = new Map<string, number>();
+    const capLeft = new Map<string, number>();
 
-    let assignedCount = 0;
+    let doneCount = 0;
 
     for (const agent of agents) {
-        remainingCapacity.set(agent.id, agent.capacityPoints);
+        capLeft.set(agent.id, agent.capacityPoints);
     }
 
-    for (const req of updatedRequests) {
+    for (const req of reqsOut) {
         if (req.assignedAgentId !== null) {
-            const current = remainingCapacity.get(req.assignedAgentId) ?? 0;
-            remainingCapacity.set(req.assignedAgentId, current - req.effortPoints);
+            const cur = capLeft.get(req.assignedAgentId) ?? 0;
+            capLeft.set(req.assignedAgentId, cur - req.effortPoints);
         }
     }
-    const sortedUnassigned = remReq.sort((a, b) => {
+    const sortedReqs = remReq.sort((a, b) => {
         if (a.priority !== b.priority) {
             return a.priority - b.priority;
         }
 
-        const timeDiff = Date.parse(a.createdAt) - Date.parse(b.createdAt);
-        if (timeDiff !== 0) {
-            return timeDiff;
+        const dt = Date.parse(a.createdAt) - Date.parse(b.createdAt);
+        if (dt !== 0) {
+            return dt;
         }
 
         return a.id.localeCompare(b.id);
     });
 
-    for (const req of sortedUnassigned) {
-        const skilledAgents = agents.filter((agent) =>
+    for (const req of sortedReqs) {
+        const skillSet = agents.filter((agent) =>
             agent.skills.includes(req.skill)
         );
 
-        if (skilledAgents.length === 0) {
+        if (skillSet.length === 0) {
             req.unassignedReason = "no_matching_skill";
             continue;
         }
 
 
-        const eligibleAgents = skilledAgents.filter(
-            (agent) => (remainingCapacity.get(agent.id) ?? 0) >= req.effortPoints
+        const fitSet = skillSet.filter(
+            (agent) => (capLeft.get(agent.id) ?? 0) >= req.effortPoints
         );
 
-        if (eligibleAgents.length === 0) {
+        if (fitSet.length === 0) {
             req.unassignedReason = "no_capacity";
             continue;
         }
-        eligibleAgents.sort((a, b) => {
-            const remainingAfterA = (remainingCapacity.get(a.id) ?? 0) - req.effortPoints;
-            const remainingAfterB = (remainingCapacity.get(b.id) ?? 0) - req.effortPoints;
+        fitSet.sort((a, b) => {
+            const capA = (capLeft.get(a.id) ?? 0) - req.effortPoints;
+            const capB = (capLeft.get(b.id) ?? 0) - req.effortPoints;
 
 
-            if (remainingAfterA !== remainingAfterB) {
-                return remainingAfterB - remainingAfterA;
+            if (capA !== capB) {
+                return capB - capA;
             }
 
             return a.id.localeCompare(b.id);
         });
 
-        const chosenAgent = eligibleAgents[0];
+        const pick = fitSet[0];
 
 
-        req.assignedAgentId = chosenAgent.id;
+        req.assignedAgentId = pick.id;
         req.unassignedReason = null;
-        remainingCapacity.set(
-            chosenAgent.id,
-            (remainingCapacity.get(chosenAgent.id) ?? 0) - req.effortPoints
+        capLeft.set(
+            pick.id,
+            (capLeft.get(pick.id) ?? 0) - req.effortPoints
         );
-        assignedCount += 1;
+        doneCount += 1;
 
     }
-    const unassignedIds = updatedRequests
+    const pendingIds = reqsOut
         .filter((req) => req.assignedAgentId === null)
         .map((req) => req.id);
 
     return {
-        requests: updatedRequests,
-        assignedCount,
-        unassignedIds,
+        requests: reqsOut,
+        assignedCount: doneCount,
+        unassignedIds: pendingIds,
     };
 }
-export default runAssignment;
+export default assignReqs;

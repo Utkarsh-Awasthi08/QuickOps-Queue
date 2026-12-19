@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import db from "./db";
-import runAssignment from "./assign";
+import assignReqs from "./assign";
 import type { Agent, Request, Skill, UnassignedReason } from "./types";
 import type { CreateRequestInput } from "./validation";
 
@@ -117,7 +117,7 @@ export function executeAssignment() {
     const transaction = db.transaction(() => {
         const agents = getAgents();
         const requests = getRequests();
-        const result = runAssignment(agents, requests);
+        const result = assignReqs(agents, requests);
 
         for (const req of result.requests) {
             updateStmt.run(req.assignedAgentId, req.unassignedReason, req.id);

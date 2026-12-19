@@ -1,10 +1,10 @@
 import { describe, it, expect } from "vitest";
 import fs from "fs";
 import path from "path";
-import runAssignment from "./assign";
+import assignReqs from "./assign";
 import type { Agent, Request } from "./types";
 
-describe("runAssignment", () => {
+describe("assignReqs", () => {
     it("marks a request with no_matching_skill when no agent has the required skill", () => {
         const agents: Agent[] = [
             { id: "A1", name: "Anika", skills: ["api", "ui"], capacityPoints: 4 },
@@ -22,7 +22,7 @@ describe("runAssignment", () => {
             },
         ];
 
-        const result = runAssignment(agents, requests);
+        const result = assignReqs(agents, requests);
 
         expect(result.assignedCount).toBe(0);
         expect(result.unassignedIds).toEqual(["R1"]);
@@ -47,7 +47,7 @@ describe("runAssignment", () => {
             },
         ];
 
-        const result = runAssignment(agents, requests);
+        const result = assignReqs(agents, requests);
 
         expect(result.assignedCount).toBe(0);
         expect(result.unassignedIds).toEqual(["R1"]);
@@ -73,7 +73,7 @@ describe("runAssignment", () => {
             },
         ];
 
-        const result = runAssignment(agents, requests);
+        const result = assignReqs(agents, requests);
 
         expect(result.assignedCount).toBe(1);
         expect(result.requests[0].assignedAgentId).toBe("A1");
@@ -132,7 +132,7 @@ describe("runAssignment", () => {
             },
         ];
 
-        const result = runAssignment(agents, requests);
+        const result = assignReqs(agents, requests);
 
         expect(result.assignedCount).toBe(1);
         const r3 = result.requests.find((r) => r.id === "R3");
@@ -154,7 +154,7 @@ describe("runAssignment", () => {
         );
 
 
-        const firstRun = runAssignment(agents, requests);
+        const firstRun = assignReqs(agents, requests);
 
         expect(firstRun.assignedCount).toBe(6);
         expect(firstRun.unassignedIds.sort()).toEqual(["R105", "R106", "R108"]);
@@ -170,7 +170,7 @@ describe("runAssignment", () => {
         expect(byId["R108"].unassignedReason).toBe("no_capacity");
         expect(byId["R109"].assignedAgentId).toBe("A2");
 
-        const secondRun = runAssignment(agents, firstRun.requests);
+        const secondRun = assignReqs(agents, firstRun.requests);
 
         expect(secondRun.assignedCount).toBe(0);
         expect(secondRun.unassignedIds.sort()).toEqual(["R105", "R106", "R108"]);
